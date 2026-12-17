@@ -304,6 +304,11 @@ class OpenAICompatProvider(LLMProvider):
     ):
         keys = api_key if isinstance(api_key, list) else [api_key]
         keys = [str(key).strip() for key in keys if str(key or "").strip()]
+        if spec and getattr(spec, "is_bedrock", False):
+            # Never rotate a no-key marker into a bearer header or export a
+            # workspace key as global OpenAI configuration.
+            keys = [key for key in keys if key not in {"no-key", "sk-no-key-required"}]
+            configure_env = False
         primary_key = keys[0] if keys else None
         super().__init__(primary_key, api_base)
         self._key_pool = KeyPool(keys) if keys else None

@@ -21,6 +21,7 @@ from deeptutor.services.keypool import primary_api_key
 from deeptutor.services.provider_registry import (
     api_format_for_provider,
     api_format_from_legacy,
+    bedrock_openai_family,
     canonical_provider_name,
     effective_backend,
     find_by_name,
@@ -66,7 +67,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 def _is_openai_compatible(binding: str | None, api_format: str = "auto") -> bool:
     canonical = canonical_provider_name(binding) or (binding or "").strip().lower()
     spec = find_by_name(canonical)
-    if not spec or spec.is_oauth:
+    if not spec or spec.is_oauth or spec.is_bedrock:
         return False
     return effective_backend(spec, api_format) in {"openai_compat", "azure_openai"}
 
@@ -297,6 +298,10 @@ def uses_max_completion_tokens(model: str) -> bool:
         True if the model requires max_completion_tokens, False otherwise
     """
     model_lower = model.lower()
+    # Bedrock prefixes OpenAI model IDs with the vendor, and sometimes a
+    # geographic inference profile. Keep that ID intact on the wire.
+    if bedrock_openai_family(model_lower):
+        return True
 
     # Models that require max_completion_tokens:
     # - o1, o3 series (reasoning models)

@@ -53,6 +53,7 @@ deeptutor = "deeptutor_cli.main:main"
 [tool.deeptutor.optional-dependencies]
 # Optional modules own their code and dependencies. Full is an installation profile.
 cli = []
+bedrock = ["botocore>=1.39", "openai>=3.72,<4"]
 codebuddy = ["codebuddy-agent-sdk>=0.3,<0.4"]
 claude-code = ["claude-agent-sdk>=0.2.174,<0.3"]
 video-learning = ["deeptutor-reading=={version}"]

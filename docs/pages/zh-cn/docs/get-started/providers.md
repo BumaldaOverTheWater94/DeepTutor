@@ -24,6 +24,8 @@ DeepTutor 的模型 catalog 覆盖 LLM、Task Models、Embedding、Search、语�
 | <img src="/provider-icons/aihubmix-color.svg" alt="" width="16" height="16" /> AiHubMix | `aihubmix` | `https://aihubmix.com/v1`                                |
 | <img src="/provider-icons/anthropic.svg" alt="" width="16" height="16" /> Anthropic | `anthropic` | `https://api.anthropic.com/v1`                           |
 | API Route               | `api_route`           | `https://global.api-route.com/v1`                        |
+| Amazon Bedrock          | `bedrock`             | `https://bedrock-runtime.us-west-2.amazonaws.com/openai/v1` |
+| Amazon Bedrock (Mantle) | `bedrock_mantle`      | `https://bedrock-mantle.us-east-1.api.aws/v1`              |
 | Atlas Cloud             | `atlascloud`          | `https://api.atlascloud.ai/v1`                           |
 | <img src="/provider-icons/azure-color.svg" alt="" width="16" height="16" /> Azure OpenAI | `azure_openai` | —                                                        |
 | <img src="/provider-icons/bytedance-color.svg" alt="" width="16" height="16" /> BytePlus | `byteplus` | `https://ark.ap-southeast.bytepluses.com/api/v3`         |
@@ -80,6 +82,38 @@ Base URL: https://api.openai.com/v1
 :::tip
 LLM/Task 按提供方选 **API format**，**Auto** 自动路由；默认 URL 随格式变，自填保留。凭据修改后自动发现模型，可批量选择导入，能力可覆盖。
 :::
+
+### Amazon Bedrock
+
+选择 **Amazon Bedrock**，输入 Bedrock API 密钥，并将基础 URL 中的区域改为密钥所在的区域。
+选择 **OpenAI Chat**，手动添加完整的模型 ID，例如 `openai.gpt-oss-20b-1:0`。Runtime 不提供模型列表。
+DeepTutor 会过滤 Runtime GPT-OSS 正文前的推理区块，流式输出跨多个事件时也只展示最终回答。
+
+**Amazon Bedrock (Mantle)** 支持自动发现模型。同一模型在 Mantle 上的 ID 为
+`openai.gpt-oss-20b`。切换前请核对[模型对应的 AWS 端点和路径](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html)。
+部分 Mantle 模型需要使用 `/openai/v1`。
+
+在 **OpenAI Chat** 模式下，将接口前缀加在完整模型 ID 或推理配置 ID 前。省略前缀时默认使用 Chat Completions。
+以下示例适用于 `us-east-1`，均支持普通和流式生成。
+
+| 服务 | API | 模型配置 |
+| --- | --- | --- |
+| Runtime | InvokeModel / InvokeModelWithResponseStream | `invoke/us.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| Runtime | Converse / ConverseStream | `converse/us.amazon.nova-lite-v1:0` |
+| Runtime | Chat Completions | `chat/openai.gpt-oss-20b-1:0` |
+| Runtime | Responses | `responses/us.openai.gpt-5.4` |
+| Runtime | Messages | `messages/us.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| Mantle | Chat Completions | `chat/openai.gpt-oss-20b` |
+| Mantle | Responses | `responses/openai.gpt-oss-20b` |
+| Mantle | Messages | `messages/anthropic.claude-haiku-4-5` |
+
+使用 Chat Completions 或 Responses 发送图片时，Runtime 可选 `us.openai.gpt-5.4`，Mantle 可选 `openai.gpt-5.4`。模型名仍需保留接口前缀。Mantle 会为 GPT-5 和 GPT-6 自动选择 `/openai/v1`，GPT-OSS 使用 `/v1` 且只接受文本。
+
+Invoke 支持 Claude 和 Nova 请求格式。使用工具或图像时，请先确认模型支持对应能力。Responses 请求设置 `store=false`。
+运行 `pip install 'deeptutor[bedrock]'` 以支持二进制事件流和 SigV4 签名。使用 IAM 时，启动后端或 CLI 前设置
+`DEEPTUTOR_BEDROCK_IAM=1`，将 API 密钥留空并手动填写模型 ID。SDK 使用主机的 AWS
+凭据（环境变量、配置文件或角色）为请求签名。仅当工作区的所有用户都可以使用该身份
+调用模型时才启用此项。显式填写的 API 密钥优先。该方式使用兼容 OpenAI 的接口，无需代理。
 
 ## Embedding Providers
 

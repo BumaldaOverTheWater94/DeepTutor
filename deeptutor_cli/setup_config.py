@@ -144,7 +144,10 @@ def prepare_profiles(config: SetupConfig) -> dict[str, dict]:
         if endpoint:
             _validate_endpoint(endpoint, section)
         requires_key = (
-            not spec.is_local and provider != "custom" and not getattr(spec, "is_oauth", False)
+            not spec.is_local
+            and provider != "custom"
+            and not getattr(spec, "is_oauth", False)
+            and not (llm_spec and llm_spec.allows_aws_credentials)
         )
         key = _api_key(choice.api_key_env, required=requires_key, section=section)
         model = {"id": f"{section}-model-agent-setup", "name": choice.model, "model": choice.model}

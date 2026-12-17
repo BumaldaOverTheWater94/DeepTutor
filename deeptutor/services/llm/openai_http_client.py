@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
+import re
 import threading
 from typing import TYPE_CHECKING, Any
 import uuid
@@ -114,6 +116,27 @@ def _uses_openrouter(spec: "ProviderSpec | None", api_base: str | None) -> bool:
     return bool(api_base and "openrouter" in api_base.lower())
 
 
+def bedrock_region(binding: str, base_url: str) -> str:
+    """Allow AWS authentication only for the selected regional service."""
+    pattern = (
+        r"https://bedrock-runtime\.([a-z0-9-]+)\.amazonaws\.com/openai/v1"
+        if binding == "bedrock"
+        else r"https://bedrock-mantle\.([a-z0-9-]+)\.api\.aws/(?:openai/)?v1"
+    )
+    match = re.fullmatch(pattern, base_url.rstrip("/"))
+    if not match:
+        raise LLMConfigError("Use the regional AWS endpoint for the selected Bedrock service.")
+    return match.group(1)
+
+
+def require_bedrock_iam(spec: "ProviderSpec") -> None:
+    """Gate access to the host's IAM identity separately from user-supplied API keys."""
+    if not spec.allows_aws_credentials:
+        raise LLMConfigError("Set a Bedrock API key or enable DEEPTUTOR_BEDROCK_IAM=1.")
+    if importlib.util.find_spec("botocore") is None:
+        raise LLMConfigError("Install deeptutor[bedrock] to sign AWS requests.")
+
+
 def openai_sdk_client_kwargs(
     *,
     api_key: str | None,
@@ -147,6 +170,21 @@ def openai_sdk_client_kwargs(
     }
     if sdk_max_retries is not None:
         kwargs["max_retries"] = sdk_max_retries
+    if spec and spec.is_bedrock:
+        base_url = base_url or spec.default_api_base
+        bedrock_region(spec.name, base_url)
+        kwargs["base_url"] = base_url
+        from .bedrock_transport import AsyncBedrockTransport
+        from .bedrock_transport import httpx as sdk_http
+
+        iam = api_key in {None, "", "no-key", "sk-no-key-required"}
+        if iam:
+            require_bedrock_iam(spec)
+            kwargs["api_key"] = "aws-sigv4"
+        kwargs["http_client"] = sdk_http.AsyncClient(
+            transport=AsyncBedrockTransport(base_url, iam=iam), follow_redirects=False
+        )
+        return kwargs
     if disable_ssl_verify is None:
         http_client = build_openai_http_client()
     elif disable_ssl_verify:

@@ -24,6 +24,8 @@ Use **Settings → Models & services** for normal setup; it writes `data/user/se
 | <img src="/provider-icons/aihubmix-color.svg" alt="" width="16" height="16" /> AiHubMix | `aihubmix` | `https://aihubmix.com/v1`                                |
 | <img src="/provider-icons/anthropic.svg" alt="" width="16" height="16" /> Anthropic | `anthropic` | `https://api.anthropic.com/v1`                           |
 | API Route               | `api_route`           | `https://global.api-route.com/v1`                        |
+| Amazon Bedrock          | `bedrock`             | `https://bedrock-runtime.us-west-2.amazonaws.com/openai/v1` |
+| Amazon Bedrock (Mantle) | `bedrock_mantle`      | `https://bedrock-mantle.us-east-1.api.aws/v1`              |
 | Atlas Cloud             | `atlascloud`          | `https://api.atlascloud.ai/v1`                           |
 | <img src="/provider-icons/azure-color.svg" alt="" width="16" height="16" /> Azure OpenAI | `azure_openai` | —                                                        |
 | <img src="/provider-icons/bytedance-color.svg" alt="" width="16" height="16" /> BytePlus | `byteplus` | `https://ark.ap-southeast.bytepluses.com/api/v3`         |
@@ -80,6 +82,49 @@ Base URL: https://api.openai.com/v1
 :::tip
 Choose a provider-supported **API format** per LLM or Task profile. **Auto** routes automatically. Default URLs follow the selected format; custom URLs stay unchanged. Credential edits trigger model discovery; select matching models for bulk import. Per-model controls override detected capabilities.
 :::
+
+### Amazon Bedrock
+
+Install `pip install 'deeptutor[bedrock]'` for AWS signing and binary event streams.
+Select **Amazon Bedrock**, enter a Bedrock API key and change the Region in
+the base URL to match your key. Choose **OpenAI Chat** and add the exact model
+ID manually, for example `openai.gpt-oss-20b-1:0`. Runtime has no model listing.
+DeepTutor filters the leading GPT-OSS reasoning block from the visible answer,
+including when the block spans multiple streaming events.
+
+For **Amazon Bedrock (Mantle)**, discovery is available and the same model
+uses `openai.gpt-oss-20b`. Check the model's [AWS endpoint and path](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html)
+before switching. Some Mantle models require `/openai/v1`.
+
+In **OpenAI Chat** mode, put the target API before the full model or
+inference profile ID. A bare ID uses Chat Completions. Each of these
+examples supports regular and streamed generation in `us-east-1`.
+
+| Service | API | Model field |
+| --- | --- | --- |
+| Runtime | InvokeModel or InvokeModelWithResponseStream | `invoke/us.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| Runtime | Converse or ConverseStream | `converse/us.amazon.nova-lite-v1:0` |
+| Runtime | Chat Completions | `chat/openai.gpt-oss-20b-1:0` |
+| Runtime | Responses | `responses/us.openai.gpt-5.4` |
+| Runtime | Messages | `messages/us.anthropic.claude-haiku-4-5-20251001-v1:0` |
+| Mantle | Chat Completions | `chat/openai.gpt-oss-20b` |
+| Mantle | Responses | `responses/openai.gpt-oss-20b` |
+| Mantle | Messages | `messages/anthropic.claude-haiku-4-5` |
+
+For image input on Chat Completions or Responses, try `us.openai.gpt-5.4` on Runtime or `openai.gpt-5.4` on Mantle. Keep the API prefix in the model field. Mantle automatically uses `/openai/v1` for hosted GPT-5 and GPT-6 models. GPT-OSS uses `/v1` on Mantle and accepts text only.
+
+Invoke uses Claude or Nova payloads. Select a model that supports the tools
+and images you plan to send. Responses uses `store=false`. The [AWS model
+cards](https://docs.aws.amazon.com/bedrock/latest/userguide/models-at-a-glance.html)
+list endpoint and region requirements.
+
+For SigV4 on either endpoint, start the backend or CLI with
+`DEEPTUTOR_BEDROCK_IAM=1`. Leave the API key
+empty and enter the model ID manually. The SDK signs requests with the host's
+AWS credentials (environment, profile or role). Enable this only where all
+workspace users may invoke models under that identity. An explicit API key
+takes precedence. This mode uses the OpenAI-compatible API and does not
+require a proxy.
 
 ## Embedding Providers
 

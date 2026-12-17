@@ -107,6 +107,14 @@ def _credentials_check(config: Any) -> DoctorCheck:
     provider = find_by_name(provider_name)
     placeholders = {"", "no-key", "sk-no-key-required"}
 
+    if provider and provider.allows_aws_credentials and api_key in placeholders:
+        return DoctorCheck(
+            key="llm_credentials",
+            label="LLM credentials",
+            status="pass",
+            detail="AWS credential chain enabled. Use the online probe to verify access.",
+        )
+
     if provider_mode == "oauth" or (provider and provider.is_oauth):
         return DoctorCheck(
             key="llm_credentials",

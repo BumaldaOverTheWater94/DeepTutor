@@ -351,6 +351,27 @@ def test_probe_llm_gives_reasoning_models_a_safe_output_budget(monkeypatch) -> N
     assert "max_tokens" not in body
 
 
+def test_bedrock_runtime_wizard_skips_listing_and_probes_exact_id(monkeypatch) -> None:
+    from deeptutor_cli import init_wizard
+
+    _FakeClient.captured = []
+    monkeypatch.setattr(init_wizard.httpx, "Client", _FakeClient)
+    base_url = "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1"
+    models = init_wizard.fetch_models(
+        Console(), {}, base_url=base_url, api_key="test-key", binding="bedrock"
+    )
+    assert models == []
+    model = init_wizard.LLM_FALLBACK_MODELS["bedrock"][0]
+    ok, _, _ = init_wizard.probe_llm(
+        base_url=base_url, api_key="test-key", binding="bedrock", model=model
+    )
+    assert ok
+    [request] = _FakeClient.captured
+    assert request["url"] == base_url + "/chat/completions"
+    assert request["json"]["model"] == "openai.gpt-oss-20b-1:0"
+    assert request["json"]["max_completion_tokens"] == 4096
+
+
 def test_probe_llm_keeps_max_tokens_for_legacy_chat_models(monkeypatch) -> None:
     from deeptutor_cli import init_wizard
 

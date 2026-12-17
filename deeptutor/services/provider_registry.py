@@ -10,6 +10,8 @@ Order matters — it controls match priority and fallback. Gateways first.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
+import re
 from typing import Any, Literal
 
 from pydantic.alias_generators import to_snake
@@ -85,6 +87,15 @@ class ProviderSpec:
         return "oauth" if self.is_oauth else "api_key"
 
     @property
+    def is_bedrock(self) -> bool:
+        return self.name in {"bedrock", "bedrock_mantle"}
+
+    @property
+    def allows_aws_credentials(self) -> bool:
+        """A saved profile alone must not grant access to the host's IAM role."""
+        return self.is_bedrock and os.getenv("DEEPTUTOR_BEDROCK_IAM") == "1"
+
+    @property
     def supports_wire_api_selection(self) -> bool:
         """Whether profiles may select an OpenAI wire protocol explicitly."""
         return self.backend == "openai_compat" and not self.is_oauth
@@ -128,6 +139,8 @@ class ProviderSpec:
 
 
 PROVIDER_ALIASES = {
+    "aws_bedrock": "bedrock",
+    "bedrock_runtime": "bedrock",
     "azure": "azure_openai",
     "azure-openai": "azure_openai",
     "azureopenai": "azure_openai",
@@ -237,6 +250,28 @@ PROVIDERS: tuple[ProviderSpec, ...] = (
         model_overrides=_OPENAI_REASONING_OVERRIDES,
     ),
     # === Gateways (detected by api_key / api_base, route any model) ========
+    ProviderSpec(
+        name="bedrock",
+        keywords=("bedrock",),
+        env_key="AWS_BEARER_TOKEN_BEDROCK",
+        display_name="Amazon Bedrock",
+        is_gateway=True,
+        detect_by_base_keyword="https://bedrock-runtime.",
+        default_api_base="https://bedrock-runtime.us-west-2.amazonaws.com/openai/v1",
+        supports_max_completion_tokens=True,
+        model_overrides=_OPENAI_REASONING_OVERRIDES,
+    ),
+    ProviderSpec(
+        name="bedrock_mantle",
+        keywords=("bedrock_mantle",),
+        env_key="AWS_BEARER_TOKEN_BEDROCK",
+        display_name="Amazon Bedrock (Mantle)",
+        is_gateway=True,
+        detect_by_base_keyword="https://bedrock-mantle.",
+        default_api_base="https://bedrock-mantle.us-east-1.api.aws/v1",
+        supports_max_completion_tokens=True,
+        model_overrides=_OPENAI_REASONING_OVERRIDES,
+    ),
     ProviderSpec(
         name="openrouter",
         keywords=("openrouter",),
@@ -919,6 +954,12 @@ def _matches_model_family(family: str, model_lower: str) -> bool:
     return model_lower == family or model_lower.startswith(f"{family}-")
 
 
+def bedrock_openai_family(model: str) -> str | None:
+    """Read the OpenAI model family in a Bedrock model or inference profile ID."""
+    match = re.fullmatch(r"(?:(?:us|eu|apac|global)\.)?openai\.(gpt-.+)", model.lower())
+    return match.group(1) if match else None
+
+
 def _matching_overrides(spec: ProviderSpec, model_lower: str) -> dict[str, Any]:
     for pattern, overrides in spec.model_overrides:
         # ``^name`` is a bare model-id family; every other pattern is a
@@ -929,7 +970,7 @@ def _matching_overrides(spec: ProviderSpec, model_lower: str) -> dict[str, Any]:
             else pattern in model_lower
         )
         if pattern == "gpt-6":
-            family = model_lower.rsplit("/", 1)[-1]
+            family = bedrock_openai_family(model_lower) or model_lower.rsplit("/", 1)[-1]
             matched = family == "gpt-6" or family.startswith(("gpt-6-", "gpt-6."))
         if matched:
             return dict(overrides)

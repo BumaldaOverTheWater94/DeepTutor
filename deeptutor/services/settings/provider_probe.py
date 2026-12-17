@@ -204,7 +204,8 @@ async def probe_provider(
     structured: upstream bodies/exception strings can contain credentials or URLs.
     No configuration writes or billable inference calls are made here.
     """
-    if binding == "volcengine_speech":
+    # Bedrock Runtime has no GET /models. Mantle does support discovery.
+    if binding in {"volcengine_speech", "bedrock"} or (binding == "bedrock_mantle" and not api_key):
         return {"status": "unavailable", "models": []}
     base_url = base_url.strip().rstrip("/")
     try:
@@ -232,6 +233,14 @@ async def probe_provider(
         if base_url.endswith(suffix):
             base_url = base_url.removesuffix(suffix)
             break
+    if binding == "bedrock_mantle":
+        from deeptutor.services.llm.exceptions import LLMConfigError
+        from deeptutor.services.llm.openai_http_client import bedrock_region
+
+        try:
+            bedrock_region(binding, base_url)
+        except LLMConfigError:
+            return {"status": "invalid_url", "models": []}
     headers = build_auth_headers(api_key, _auth_binding(binding, api_format))
     headers.pop("Content-Type", None)
     headers.update(extra_headers or {})

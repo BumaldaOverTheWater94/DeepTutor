@@ -83,6 +83,12 @@ async def fetch_models(
     """
     binding = binding.lower()
     base_url = base_url.rstrip("/")
+    if binding == "bedrock" or (binding == "bedrock_mantle" and not api_key):
+        return []
+    if binding == "bedrock_mantle":
+        from .openai_http_client import bedrock_region
+
+        bedrock_region(binding, base_url)
 
     # Build headers using unified utility
     headers = build_auth_headers(api_key, _auth_binding(binding, api_format))

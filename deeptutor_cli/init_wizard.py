@@ -55,6 +55,20 @@ FEATURED_LLM_PROVIDERS: tuple[str, ...] = (
 # provider is "custom". Live fetch is preferred — keep these short, just enough
 # to unblock common cases.
 LLM_FALLBACK_MODELS: dict[str, tuple[str, ...]] = {
+    "bedrock": (
+        "openai.gpt-oss-20b-1:0",
+        "openai.gpt-oss-120b-1:0",
+        "invoke/us.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "converse/us.amazon.nova-lite-v1:0",
+        "messages/us.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "responses/us.openai.gpt-5.4",
+    ),
+    "bedrock_mantle": (
+        "openai.gpt-oss-20b",
+        "openai.gpt-oss-120b",
+        "responses/openai.gpt-oss-20b",
+        "messages/anthropic.claude-haiku-4-5",
+    ),
     "github_copilot": (
         "github-copilot/gpt-4.1",
         "github-copilot/gpt-4o",
@@ -672,8 +686,15 @@ def fetch_models(
     Returns ``[]`` on any failure — callers should fall back to the curated
     list in ``LLM_FALLBACK_MODELS`` / ``EMBEDDING_FALLBACK_MODELS``.
     """
-    if not base_url:
+    if not base_url or binding == "bedrock":
         return []
+
+    if binding == "bedrock_mantle":
+        from deeptutor.services.llm.openai_http_client import bedrock_region
+
+        if not api_key:
+            return []
+        bedrock_region(binding, base_url)
 
     url = base_url.rstrip("/") + "/models"
     headers: dict[str, str] = {}
@@ -919,6 +940,35 @@ def probe_llm(*, base_url: str, api_key: str, binding: str, model: str) -> tuple
 
     started = time.monotonic()
     try:
+        spec = find_by_name(binding)
+        if spec and spec.is_bedrock:
+            from deeptutor.services.llm.openai_http_client import (
+                bedrock_region,
+                require_bedrock_iam,
+            )
+
+            bedrock_region(binding, base_url)
+            if not api_key:
+                require_bedrock_iam(spec)
+            if not api_key or "/" in model:
+                from deeptutor.services.llm.bedrock_transport import BedrockTransport
+                from deeptutor.services.llm.bedrock_transport import httpx as sdk_http
+
+                transport = BedrockTransport(base_url, iam=not api_key)
+                with sdk_http.Client(
+                    transport=transport, timeout=15.0, follow_redirects=False
+                ) as client:
+                    response = client.post(
+                        base_url.rstrip("/") + "/chat/completions",
+                        headers={"Authorization": f"Bearer {api_key}"} if api_key else {},
+                        json={
+                            "model": model,
+                            "max_completion_tokens": _REASONING_SAFE_PROBE_MAX_TOKENS,
+                            "messages": [{"role": "user", "content": "ping"}],
+                        },
+                    )
+                    response.raise_for_status()
+                return True, int((time.monotonic() - started) * 1000), ""
         if binding == "anthropic":
             url = base_url.rstrip("/") + "/messages"
             headers = {
