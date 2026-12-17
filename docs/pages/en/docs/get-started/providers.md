@@ -116,7 +116,8 @@ For image input on Chat Completions or Responses, try `us.openai.gpt-5.4` on Run
 Invoke uses Claude or Nova payloads. Select a model that supports the tools
 and images you plan to send. Responses uses `store=false`. The [AWS model
 cards](https://docs.aws.amazon.com/bedrock/latest/userguide/models-at-a-glance.html)
-list endpoint and region requirements.
+list endpoint and region requirements. For agents that require a tool call
+or select a tool by name, check that the model supports that choice.
 
 For SigV4 on either endpoint, start the backend or CLI with
 `DEEPTUTOR_BEDROCK_IAM=1`. Leave the API key

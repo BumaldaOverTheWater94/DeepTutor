@@ -267,11 +267,16 @@ def _messages(chat: dict[str, Any], converse: bool) -> dict[str, Any]:
     if tools and choice != "none":
         target = body.setdefault("toolConfig", {}) if converse else body
         target["tools"] = tools
-        field = "toolChoice" if converse else "tool_choice"
         if choice == "required":
-            target[field] = {"any": {}} if converse else {"type": "any"}
-        if isinstance(choice, dict) and (name := choice.get("function", {}).get("name")):
-            target[field] = {"tool": {"name": name}} if converse else {"type": "tool", "name": name}
+            if converse:
+                target["toolChoice"] = {"any": {}}
+            else:
+                target["tool_choice"] = {"type": "any"}
+        elif isinstance(choice, dict) and (name := choice.get("function", {}).get("name")):
+            if converse:
+                target["toolChoice"] = {"tool": {"name": name}}
+            else:
+                target["tool_choice"] = {"type": "tool", "name": name}
     return body
 
 

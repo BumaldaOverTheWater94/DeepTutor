@@ -110,6 +110,7 @@ DeepTutor 会过滤 Runtime GPT-OSS 正文前的推理区块，流式输出跨�
 使用 Chat Completions 或 Responses 发送图片时，Runtime 可选 `us.openai.gpt-5.4`，Mantle 可选 `openai.gpt-5.4`。模型名仍需保留接口前缀。Mantle 会为 GPT-5 和 GPT-6 自动选择 `/openai/v1`，GPT-OSS 使用 `/v1` 且只接受文本。
 
 Invoke 支持 Claude 和 Nova 请求格式。使用工具或图像时，请先确认模型支持对应能力。Responses 请求设置 `store=false`。
+如果智能体要求调用工具或指定了工具名称，请确认模型支持该选择方式。
 运行 `pip install 'deeptutor[bedrock]'` 以支持二进制事件流和 SigV4 签名。使用 IAM 时，启动后端或 CLI 前设置
 `DEEPTUTOR_BEDROCK_IAM=1`，将 API 密钥留空并手动填写模型 ID。SDK 使用主机的 AWS
 凭据（环境变量、配置文件或角色）为请求签名。仅当工作区的所有用户都可以使用该身份

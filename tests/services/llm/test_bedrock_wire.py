@@ -13,6 +13,29 @@ RUNTIME = "https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1"
 MANTLE = "https://bedrock-mantle.us-east-1.api.aws/v1"
 
 
+@pytest.mark.parametrize(
+    ("choice", "converse", "messages"),
+    [
+        ("required", {"any": {}}, {"type": "any"}),
+        (
+            {"type": "function", "function": {"name": "locate"}},
+            {"tool": {"name": "locate"}},
+            {"type": "tool", "name": "locate"},
+        ),
+    ],
+)
+def test_tool_choice_matches_the_selected_protocol(choice, converse, messages):
+    chat = {
+        "messages": [{"role": "user", "content": "Where?"}],
+        "tools": [{"type": "function", "function": {"name": "locate"}}],
+        "tool_choice": choice,
+    }
+    runtime = Route(RUNTIME, "converse/us.amazon.nova-lite-v1:0").payload(chat)
+    mantle = Route(MANTLE, "messages/anthropic.claude-haiku-4-5").payload(chat)
+    assert runtime["toolConfig"]["toolChoice"] == converse
+    assert mantle["tool_choice"] == messages
+
+
 @pytest.mark.parametrize("model", ["openai.gpt-5.4", "openai.gpt-6.2-astra", "openai.gpt-oss-20b"])
 def test_mantle_selects_the_openai_path_per_model(model: str) -> None:
     prefix = MANTLE if "gpt-oss" in model else MANTLE.replace("/v1", "/openai/v1")
